@@ -236,7 +236,8 @@ export class ServerBrowser {
     proc.stderr?.on('error', () => {});
     proc.stderr?.on('data', (d: Buffer) => {
       for (const line of d.toString('utf8').split('\n')) {
-        if (!line.trim()) continue;
+        // A crash prints why, then "Received signal 6" and over 20 lines of addresses: the reason stays, those are left out.
+        if (!line.trim() || this.stderrTail.at(-1)?.startsWith('Received signal ')) continue;
         this.stderrTail.push(line.slice(0, 300));
         if (this.stderrTail.length > 20) this.stderrTail.shift();
       }

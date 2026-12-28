@@ -54,6 +54,19 @@ async function start() {
 const until = (fn: () => boolean | Promise<boolean>, ms = 15_000) =>
   pollUntil('browser condition', fn, ms, { poll: 100 }).then(() => true, () => false);
 
+test('a Chrome that crashes at the start: the error says why, not the crash dump after it', { skip: process.platform === 'win32' }, async () => {
+  const bin = path.join(TMP, 'crashing-chrome');
+  const dump = ['Received signal 6', ...Array.from({ length: 22 }, (_, i) => `#${i} 0x5c22988 (chrome+0x${i})`), '[end of stack trace]'];
+  fs.writeFileSync(bin, `#!/bin/sh\ncat >&2 <<'END'\n[1:1:FATAL:zygote_host_impl_linux.cc:130] No usable sandbox!\n${dump.join('\n')}\nEND\nsleep 0.3\nkill -ABRT $$\n`, { mode: 0o755 });
+  const b = new ServerBrowser({ name: 'crash', bin, dir: path.join(TMP, 'crash') });
+  try {
+    assert.equal(await b.start(), null);
+    assert.equal(b.error, 'Chrome exited (SIGABRT): [1:1:FATAL:zygote_host_impl_linux.cc:130] No usable sandbox! | Received signal 6');
+  } finally {
+    await b.stop();
+  }
+});
+
 test('address bar: http(s) only', () => {
   assert.equal(navUrl('stripe.com'), 'https://stripe.com/');
   assert.equal(navUrl('https://a.example/x?y=1'), 'https://a.example/x?y=1');
